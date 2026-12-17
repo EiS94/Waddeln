@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.file.Path
+import java.time.LocalDate
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -53,10 +54,21 @@ fun main() {
     val errors = CoroutineExceptionHandler { _, e -> log.error("Bot failed", e) }
     val scope = CoroutineScope(SupervisorJob() + gameThread + errors)
     // Played matches as JSON lines in a file that outlives the container (its log is gone after a redeploy).
-    val matchLog = System.getenv("MATCH_LOG")?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
-        ?.also { log.info("Matches are written to {}", it) }
-        ?.let(::MatchFile) ?: MatchLog.NONE
+    val matchPath = System.getenv("MATCH_LOG")?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
+    if (matchPath != null) log.info("Matches are written to {}", matchPath)
+    val matchFile = matchPath?.let(::MatchFile) ?: MatchLog.NONE
+    val matchStats = MatchStats().apply { if (matchPath != null) load(matchPath) }
+    val matchLog = MatchLog {
+        matchFile.record(it)
+        matchStats.record(it)
+    }
     val server = GameServer(scope, ModelBots.load(), matchLog = matchLog)
+    // Statistics for Home Assistant, e.g. tcp://192.168.0.10:1883; without it nothing is sent.
+    System.getenv("MQTT_URL")?.takeIf { it.isNotBlank() }?.let { url ->
+        MqttStats(url) {
+            withContext(gameThread) { HomeAssistant.state(server.live, matchStats, LocalDate.now()) }
+        }.start(scope)
+    }
     scope.launch {
         var minutes = 0
         while (true) {

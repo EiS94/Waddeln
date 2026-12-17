@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.ktor.server.auto.head.response)
     implementation(libs.onnxruntime)
     implementation(libs.logback.classic)
+    implementation(libs.paho.mqtt)
 
     testImplementation(kotlin("test"))
     testImplementation(platform(libs.junit.bom))

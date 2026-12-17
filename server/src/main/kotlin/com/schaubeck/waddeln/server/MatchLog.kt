@@ -44,7 +44,7 @@ data class MatchRecord(
         put("bots", bots.name)
     }.toString()
 
-    private companion object {
+    companion object {
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
     }
 }

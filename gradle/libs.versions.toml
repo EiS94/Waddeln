@@ -11,6 +11,7 @@ kotlinxSerialization = "1.9.0"
 ktor = "3.3.1"
 okhttp = "4.12.0"
 logback = "1.5.18"
+paho = "1.2.5"
 kotlinxCoroutines = "1.10.2"
 # Compose Multiplatform for the shared UI (Android + web). Chosen so that on Android it resolves to the
 # same Jetpack versions the app used before (Compose 1.10, Material3 1.4.0, Lifecycle 2.9.4).
@@ -41,6 +42,7 @@ ktor-server-test-host = { group = "io.ktor", name = "ktor-server-test-host", ver
 ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 logback-classic = { group = "ch.qos.logback", name = "logback-classic", version.ref = "logback" }
+paho-mqtt = { group = "org.eclipse.paho", name = "org.eclipse.paho.client.mqttv3", version.ref = "paho" }
 
 compose-mp-runtime = { group = "org.jetbrains.compose.runtime", name = "runtime", version.ref = "composeMultiplatform" }
 compose-mp-foundation = { group = "org.jetbrains.compose.foundation", name = "foundation", version.ref = "composeMultiplatform" }

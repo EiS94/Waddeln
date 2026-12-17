@@ -169,7 +169,8 @@ class Room(
         state?.let { s ->
             if (s.phase != Phase.MATCH_OVER) {
                 log.info("Room {}: match broken off in round {}, score {}:{}", code, s.roundNumber, s.scores[0], s.scores[1])
-                recordMatch(s, winningTeam = null)
+                // The wait until the cleanup of an abandoned room was no playing time.
+                recordMatch(s, winningTeam = null, endedAt = abandonedSince ?: clock())
             }
         }
         botJob?.cancel()
@@ -624,12 +625,12 @@ class Room(
         }
     }
 
-    private fun recordMatch(s: GameState, winningTeam: Int?) {
+    private fun recordMatch(s: GameState, winningTeam: Int?, endedAt: Long = clock()) {
         matchLog.record(
             MatchRecord(
                 room = code,
                 startedAt = matchStartedAt,
-                endedAt = clock(),
+                endedAt = endedAt,
                 rounds = s.roundNumber,
                 scores = s.scores.toList(),
                 winningTeam = winningTeam,

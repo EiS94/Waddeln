@@ -69,6 +69,15 @@ class GameServer(
             return "${clients.size} connections, $players players, ${rooms.size} rooms ($playing playing)"
         }
 
+    /** The same for the statistics; unlike in [status], matches everybody has left do not count as running. */
+    val live: LiveCounts
+        get() = LiveCounts(
+            connections = clients.size,
+            players = clients.count { it.playerId != null },
+            rooms = rooms.size,
+            activeMatches = rooms.values.count { it.started && it.abandonedSince == null },
+        )
+
     /** True if anybody is connected or a room is open, so a status line is worth logging. */
     val active: Boolean get() = clients.isNotEmpty() || rooms.isNotEmpty()
 

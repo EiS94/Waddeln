@@ -369,10 +369,14 @@ class GameServerTest {
 
         host.send(ClientMessage.StartMatch)
         advanceUntilIdle()
+        assertEquals(LiveCounts(connections = 2, players = 2, rooms = 1, activeMatches = 1), server.live)
         host.disconnect()
+        assertEquals(LiveCounts(connections = 1, players = 1, rooms = 1, activeMatches = 0), server.live)
+        val left = now + testScheduler.currentTime
         now += 10_000
         server.cleanup()
         val m = matches.single()
+        assertEquals(left, m.endedAt)
         assertNull(m.winningTeam)
         assertEquals(1, m.rounds)
         assertEquals(listOf("host", null, null, null), m.seats)

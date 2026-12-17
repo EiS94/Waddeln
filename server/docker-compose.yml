@@ -6,6 +6,10 @@ services:
     environment:
       # Log times in German time instead of UTC.
       TZ: Europe/Berlin
+      # Statistics for Home Assistant go to the MQTT broker on the Pi itself.
+      MQTT_URL: tcp://host.docker.internal:1883
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Only cloudflared on the Pi itself reaches the server; nothing is open in the home network.
     ports:
       - "127.0.0.1:8765:8765"
