@@ -10,7 +10,7 @@ import com.schaubeck.waddeln.rules.ml.QFunction
  * computes it in Kotlin with [MlpQFunction]; throws if there is none. Called on the bot thread.
  */
 class AssetModelLoader(private val context: Context) : ModelLoader {
-    override fun load(): QFunction {
+    override suspend fun load(): QFunction {
         // Compose resources are assets of the APK; read directly, as this runs off the main thread.
         val path = Res.getUri(MODEL_FILE).removePrefix(ASSET_PREFIX)
         return MlpQFunction(context.assets.open(path).use { it.readBytes() })

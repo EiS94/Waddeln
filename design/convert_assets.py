@@ -15,6 +15,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 # Compose Multiplatform resources, used by the Android app and the web app.
 OUT = ROOT / "shared" / "src" / "commonMain" / "composeResources" / "drawable"
+TABLE_WIDTH = 1200
 
 
 def is_frame(pixel) -> bool:
@@ -62,6 +63,8 @@ def main() -> None:
 
     for style in ("dark", "light"):
         wood = Image.open(ROOT / "design" / f"table_{style}.jpg").convert("RGB")
+        # Wide enough for every screen; larger ones only cost download time and memory.
+        wood.thumbnail((TABLE_WIDTH, wood.height), Image.LANCZOS)
         wood.save(OUT / f"table_{style}.webp", "WEBP", quality=85, method=6)
         print(f"table_{style}.webp", wood.size)
 

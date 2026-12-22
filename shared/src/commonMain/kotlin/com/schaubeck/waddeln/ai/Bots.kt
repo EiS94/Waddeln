@@ -11,15 +11,10 @@ import com.schaubeck.waddeln.rules.agent.SchubManners
 import com.schaubeck.waddeln.rules.ml.MlAgent
 import com.schaubeck.waddeln.rules.ml.QFunction
 import com.schaubeck.waddeln.rules.teamOf
+import kotlinx.coroutines.CancellationException
 
 /** Creates the bot players: ML bots if a model is bundled, otherwise the rule-based bot. */
-class BotFactory(models: ModelLoader) : AutoCloseable {
-    private val qFunction: QFunction? = try {
-        models.load()
-    } catch (e: Exception) {
-        Log.w(TAG, "No usable model, using rule-based bots", e)
-        null
-    }
+class BotFactory private constructor(private val qFunction: QFunction?) : AutoCloseable {
 
     /**
      * One agent per seat. The opponents play at [difficulty]; the partner always at full strength.
@@ -35,7 +30,20 @@ class BotFactory(models: ModelLoader) : AutoCloseable {
         (qFunction as? AutoCloseable)?.close()
     }
 
-    private companion object {
-        const val TAG = "BotFactory"
+    companion object {
+        private const val TAG = "BotFactory"
+
+        /** Loads the network from [models]; if that fails, the bots are rule-based. */
+        suspend fun load(models: ModelLoader): BotFactory = BotFactory(
+            try {
+                models.load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // In the browser a failed download is no Exception.
+                Log.w(TAG, "No usable model, using rule-based bots", e)
+                null
+            },
+        )
     }
 }

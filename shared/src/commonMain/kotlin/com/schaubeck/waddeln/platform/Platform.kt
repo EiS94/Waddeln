@@ -91,8 +91,11 @@ interface OnlineSocket {
 }
 
 fun interface ModelLoader {
-    /** The network of the ML bots, or null if there is none (then the rule-based bot plays). */
-    fun load(): QFunction?
+    /**
+     * The network of the ML bots, or null if there is none (then the rule-based bot plays). May take a
+     * while (the browser downloads it); the app can be used meanwhile, only the offline bots wait.
+     */
+    suspend fun load(): QFunction?
 }
 
 /**

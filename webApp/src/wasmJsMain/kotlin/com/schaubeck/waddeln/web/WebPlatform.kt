@@ -6,16 +6,14 @@ import com.schaubeck.waddeln.platform.Log
 import com.schaubeck.waddeln.platform.ModelLoader
 import com.schaubeck.waddeln.platform.Platform
 import com.schaubeck.waddeln.platform.TextFile
+import com.schaubeck.waddeln.resources.Res
 import com.schaubeck.waddeln.rules.ml.MlpQFunction
 import kotlinx.browser.localStorage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
-/**
- * The browser implementations of the platform services. [model] is the network (waddeln.mlp),
- * already downloaded; null = rule-based bots.
- */
-fun webPlatform(model: ByteArray?): Platform {
+/** The browser implementations of the platform services. */
+fun webPlatform(): Platform {
     Log.sink = { level, tag, message, error ->
         val text = "$tag: $message" + (error?.let { " ($it)" } ?: "")
         if (level == Log.Level.WARN) consoleWarn(text) else consoleInfo(text)
@@ -24,7 +22,8 @@ fun webPlatform(model: ByteArray?): Platform {
         stores = { name -> LocalStorageStore(name) },
         matchFile = LocalStorageFile("match.json"),
         sockets = BrowserSockets,
-        models = ModelLoader { model?.let(::MlpQFunction) },
+        // Downloaded in the background: menu and online play do not need it.
+        models = ModelLoader { MlpQFunction(Res.readBytes("files/waddeln.mlp")) },
         newBotThread = { MainThread },
         defaultServerUrl = pageServerUrl(),
         foreground = pageVisibleAgain(),

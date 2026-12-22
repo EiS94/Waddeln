@@ -92,7 +92,7 @@ class GameViewModel(platform: Platform, strings: Strings) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            val factory = withContext(botThread) { BotFactory(platform.models) }
+            val factory = withContext(botThread) { BotFactory.load(platform.models) }
             botFactory = factory
             game.bots = factory.createBots(settings.difficulty)
             runBots()

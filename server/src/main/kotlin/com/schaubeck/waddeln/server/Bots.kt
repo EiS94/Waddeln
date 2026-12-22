@@ -45,7 +45,15 @@ class ModelBots(private val q: QFunction?) : BotProvider {
 /** Runs the network with ONNX Runtime (JVM), same interface as the app. */
 class OrtQFunction(modelBytes: ByteArray) : QFunction, AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
-    private val session: OrtSession = env.createSession(modelBytes)
+
+    /**
+     * One thread: the network is so small that several are no faster, but they keep spinning for a while
+     * after every decision and cost many times the CPU time.
+     */
+    private val session: OrtSession = OrtSession.SessionOptions().use { options ->
+        options.setIntraOpNumThreads(1)
+        env.createSession(modelBytes, options)
+    }
 
     /** Input width of the loaded model (it may predate the table talk features). */
     override val inputSize: Int = (session.inputInfo.getValue("input").info as TensorInfo).shape[1].toInt()
