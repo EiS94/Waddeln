@@ -42,7 +42,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-enum class ConnectionState { OFF, CONNECTING, CONNECTED, LOST }
+enum class ConnectionState {
+    OFF, CONNECTING, CONNECTED, LOST,
+
+    /** The player is connected elsewhere, e.g. in a second browser tab. */
+    REPLACED,
+}
 
 data class OnlineUi(
     val connection: ConnectionState = ConnectionState.OFF,
@@ -62,7 +67,7 @@ data class OnlineUi(
 class OnlineViewModel(platform: Platform, private val strings: Strings) : ViewModel() {
     private val deviceId = SettingsStore(platform.stores, strings).deviceId()
     private val sayings = Sayings(strings)
-    private val client = OnlineClient(platform.sockets, viewModelScope, ::onConnected, ::onMessage)
+    private val client = OnlineClient(platform.sockets, viewModelScope, ::onConnected, ::onMessage, ::onReplaced)
     private val statsStore = StatsStore(platform.stores)
     private val statsTracker = StatsTracker { statsStore.add(StatsMode.ONLINE, it) }
     private val _ui = MutableStateFlow(OnlineUi())
@@ -205,6 +210,8 @@ class OnlineViewModel(platform: Platform, private val strings: Strings) : ViewMo
             else -> it.copy(connection = ConnectionState.LOST)
         }
     }
+
+    private fun onReplaced() = update { it.copy(connection = ConnectionState.REPLACED) }
 
     private fun onMessage(message: ServerMessage) {
         when (message) {
@@ -405,7 +412,11 @@ class OnlineViewModel(platform: Platform, private val strings: Strings) : ViewMo
             waitingForOthers = over && game.ready[me],
             deadline = deadline,
             cut = cutShown ?: game.cut?.takeIf { it.cut == null }?.let { CutUi(it.abheber, choosing = it.abheber == me && selfCut, byBot = !table.room.seats[it.abheber].isHuman) },
-            connectionProblem = if (connection == ConnectionState.LOST) strings.get(Res.string.game_connection_lost) else null,
+            connectionProblem = when (connection) {
+                ConnectionState.LOST -> strings.get(Res.string.game_connection_lost)
+                ConnectionState.REPLACED -> strings.get(Res.string.online_replaced)
+                else -> null
+            },
         )
     }
 

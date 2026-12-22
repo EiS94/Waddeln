@@ -1,5 +1,6 @@
 package com.schaubeck.waddeln.server
 
+import com.schaubeck.waddeln.protocol.CLOSE_REPLACED
 import com.schaubeck.waddeln.protocol.ClientMessage
 import com.schaubeck.waddeln.protocol.ServerMessage
 import com.schaubeck.waddeln.protocol.WS_PATH
@@ -60,6 +61,26 @@ class WebSocketTest {
             if (cut.abheber == started.yourSeat) send(Frame.Text(ClientMessage.Cut(16).encode()))
             val dealt = assertIs<ServerMessage.Table>(receive())
             assertEquals(5, dealt.game!!.observation.hand.size)
+        }
+    }
+
+    @Test
+    fun `a second connection of the same player closes the first with its own code`() = testApplication {
+        val gameThread = Dispatchers.Default.limitedParallelism(1)
+        val server = GameServer(CoroutineScope(SupervisorJob() + gameThread), { RuleBasedAgent() }, Timing(), Random(1))
+        application { waddeln(server, gameThread) }
+        val client = createClient { install(WebSockets) }
+        val hello = Frame.Text(ClientMessage.Hello("device-1", "Eike").encode())
+
+        client.webSocket(WS_PATH) {
+            val first = this
+            send(hello.copy())
+            incoming.receive()
+            client.webSocket(WS_PATH) {
+                send(hello.copy())
+                incoming.receive()
+                assertEquals(CLOSE_REPLACED.toShort(), withTimeout(10.seconds) { first.closeReason.await() }?.code)
+            }
         }
     }
 

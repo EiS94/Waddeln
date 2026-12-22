@@ -3,6 +3,7 @@
 package com.schaubeck.waddeln.server
 
 import com.schaubeck.waddeln.protocol.BotStrength
+import com.schaubeck.waddeln.protocol.CLOSE_REPLACED
 import com.schaubeck.waddeln.protocol.ClientMessage
 import com.schaubeck.waddeln.protocol.CutAnimation
 import com.schaubeck.waddeln.protocol.CutView
@@ -35,13 +36,15 @@ import kotlin.test.assertTrue
 class FakeConnection : Connection {
     val received = mutableListOf<ServerMessage>()
     var closed = false
+    var closeCode: Int? = null
 
     override fun send(message: ServerMessage) {
         received += decodeServerMessage(message.encode())
     }
 
-    override fun close() {
+    override fun close(code: Int) {
         closed = true
+        closeCode = code
     }
 
     val table: ServerMessage.Table get() = received.filterIsInstance<ServerMessage.Table>().last()
@@ -370,9 +373,11 @@ class GameServerTest {
         host.send(ClientMessage.StartMatch)
         advanceUntilIdle()
         host.disconnect()
+        val left = now + testScheduler.currentTime
         now += 10_000
         server.cleanup()
         val m = matches.single()
+        assertEquals(left, m.endedAt)
         assertNull(m.winningTeam)
         assertEquals(1, m.rounds)
         assertEquals(listOf("host", null, null, null), m.seats)
@@ -541,6 +546,7 @@ class GameServerTest {
         val oldClient = host.client
         host.reconnect()
         assertTrue(old.closed)
+        assertEquals(CLOSE_REPLACED, old.closeCode)
         // The old socket closing later must not mark the player as disconnected.
         server.disconnect(oldClient)
         assertTrue(host.table.room.seats[0].connected)
@@ -942,6 +948,58 @@ class GameServerTest {
             }
         }
         error("the host never announced the Schlag")
+    }
+
+    /** Seconds until a bot Abheber has cut while [disturb] happens every second (at most 60). */
+    private fun TestScope.secondsUntilBotCuts(disturb: (host: Player, code: String) -> Unit): Int {
+        for (seed in 1..50) {
+            val server = newServer(seed)
+            val host = player(server, "host")
+            host.send(ClientMessage.CreateRoom)
+            val code = host.table.room.code
+            val guest = player(server, "guest")
+            guest.send(ClientMessage.JoinRoom(code))
+            host.send(ClientMessage.StartMatch)
+            if (host.table.game!!.cut!!.abheber in setOf(host.seat, guest.seat)) continue
+            for (second in 1..60) {
+                advanceTimeBy(1000)
+                if (guest.table.game!!.cut!!.cut != null) return second
+                disturb(host, code)
+            }
+            return 60
+        }
+        error("no bot Abheber")
+    }
+
+    @Test
+    fun `nothing that happens in the room makes the bots wait anew`() = runTest {
+        assertEquals(2, secondsUntilBotCuts { _, _ -> })
+        assertEquals(2, secondsUntilBotCuts { host, code -> host.send(ClientMessage.JoinRoom(code)) })
+        assertEquals(2, secondsUntilBotCuts { host, _ ->
+            val old = host.client
+            host.reconnect()
+            host.server.disconnect(old)
+        })
+        assertEquals(2, secondsUntilBotCuts { host, _ -> host.send(ClientMessage.SetBotStrength(BotStrength.EASY)) })
+    }
+
+    @Test
+    fun `a clock set back does not use up the message allowance`() {
+        var time = 1_000_000L
+        val bucket = TokenBucket(capacity = 2, intervalMs = 100) { time }
+        assertTrue(bucket.tryTake())
+        time -= 60_000
+        assertTrue(bucket.tryTake())
+        assertFalse(bucket.tryTake())
+        time += 100
+        assertTrue(bucket.tryTake())
+    }
+
+    @Test
+    fun `names never end in half an emoji`() {
+        assertEquals("a".repeat(15), cleanName("a".repeat(15) + "\uD83D\uDE00"))
+        assertEquals("a".repeat(14) + "\uD83D\uDE00", cleanName("a".repeat(14) + "\uD83D\uDE00"))
+        assertEquals("ab", cleanName("a\uDE00b\uD83D"))
     }
 
     @Test

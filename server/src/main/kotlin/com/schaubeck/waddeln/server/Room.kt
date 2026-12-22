@@ -68,6 +68,23 @@ data class Timing(
 /** How [abheber] cut the deck of the current round. */
 private data class RoomCut(val abheber: Int, val cut: Int, val reveal: CutReveal)
 
+/** A step planned for the bots, for the game as it is in [state] (every change of the game makes a new one). */
+private sealed interface BotTask {
+    val state: GameState
+
+    class GeberSeen(override val state: GameState) : BotTask
+    class Cut(override val state: GameState) : BotTask
+    class Answer(override val state: GameState, val seat: Int) : BotTask
+    class Act(override val state: GameState, val seat: Int) : BotTask
+
+    fun sameAs(other: BotTask): Boolean = state === other.state && when (this) {
+        is GeberSeen -> other is GeberSeen
+        is Cut -> other is Cut
+        is Answer -> other is Answer && seat == other.seat
+        is Act -> other is Act && seat == other.seat
+    }
+}
+
 /** A human in a room; [client] is null while disconnected. */
 class Member(val playerId: String, var name: String, var client: Client?)
 
@@ -130,6 +147,9 @@ class Room(
     private var lastTrickShownBy: Int? = null
     private var botJob: Job? = null
 
+    /** What [botJob] is going to do. */
+    private var botTask: BotTask? = null
+
     /** Runs out when a human takes too long; [timerState] is the state it was started for. */
     private var timeoutJob: Job? = null
     private var timerState: GameState? = null
@@ -169,7 +189,8 @@ class Room(
         state?.let { s ->
             if (s.phase != Phase.MATCH_OVER) {
                 log.info("Room {}: match broken off in round {}, score {}:{}", code, s.roundNumber, s.scores[0], s.scores[1])
-                recordMatch(s, winningTeam = null)
+                // The wait until the cleanup of an abandoned room was no playing time.
+                recordMatch(s, winningTeam = null, endedAt = abandonedSince ?: clock())
             }
         }
         botJob?.cancel()
@@ -486,65 +507,70 @@ class Room(
         broadcast()
     }
 
+    /**
+     * Plans the next step of the bots, or starts the timer of the human the game waits for. A step that is
+     * already planned and still fits stays as it is: otherwise anything that happens in the room
+     * (reconnecting, renaming a bot) would make the bots wait anew, for good if it happens often enough.
+     */
     private fun scheduleBots(pauseMs: Long) {
-        botJob?.cancel()
-        botJob = null
-        val s = state ?: return stopTimer()
+        val s = state ?: return waitForHumans()
         val humans = humanSeats()
         // Nobody watching: the game waits for the players to come back.
-        if (humans.isEmpty()) return stopTimer()
+        if (humans.isEmpty()) return waitForHumans()
         if (waitingForGeber) {
             // Until the dealer confirms; if he does not (e.g. an older app), the game goes on later.
-            stopTimer()
-            botJob = scope.launch {
-                delay(pauseMs + (timing.cutTimeoutMs ?: 0))
-                botJob = null
+            return planBot(BotTask.GeberSeen(s), pauseMs + (timing.cutTimeoutMs ?: 0)) {
                 waitingForGeber = false
                 changed()
             }
-            return
         }
         pendingRound?.let { round ->
-            if (round.abheber in humans) return startTimer(s, timing.cutTimeoutMs)
-            stopTimer()
+            if (round.abheber in humans) return waitForHumans(s, timing.cutTimeoutMs)
             val gespanntPause = if ((0 until TEAM_COUNT).all { s.isGespannt(it) }) timing.gespanntPauseMs else 0
-            botJob = scope.launch {
-                delay(pauseMs + timing.botDelayMs + gespanntPause)
-                botJob = null
-                cut(pendingRound ?: return@launch, Deal.randomCut(random))
+            return planBot(BotTask.Cut(s), pauseMs + timing.botDelayMs + gespanntPause) {
+                pendingRound?.let { cut(it, Deal.randomCut(random)) }
             }
-            return
         }
         if (s.playerToMove == null) {
             // Round or match over: nobody who is away keeps those who are ready waiting for good.
-            return if (humans.any { ready[it] }) startTimer(s, timing.readyTimeoutMs) else stopTimer()
+            return if (humans.any { ready[it] }) waitForHumans(s, timing.readyTimeoutMs) else waitForHumans()
         }
         // An open "Schadder?", "Was soll ich machen?" or Schlagwechsel is answered first.
         val answerer = Waddeln.schadetAnswerer(s) ?: Waddeln.adviceAnswerer(s) ?: Waddeln.schlagwechselAnswerer(s)
         if (answerer != null) {
-            if (answerer in humans) return startTimer(s)
-            stopTimer()
-            botJob = scope.launch {
-                delay(pauseMs + timing.botDelayMs)
-                botJob = null
-                val current = state ?: return@launch
-                botAnswers(current, answerer)
+            if (answerer in humans) return waitForHumans(s)
+            return planBot(BotTask.Answer(s, answerer), pauseMs + timing.botDelayMs) {
+                state?.let { botAnswers(it, answerer) }
             }
-            return
         }
-        if (nextBotActor(s, humans) == null) return startTimer(s)
-        stopTimer()
-        botJob = scope.launch {
-            delay(pauseMs + timing.botDelayMs)
-            botJob = null
-            val current = state ?: return@launch
-            val actor = nextBotActor(current, humanSeats()) ?: return@launch
-            botAct(current, actor)
+        val actor = nextBotActor(s, humans) ?: return waitForHumans(s)
+        planBot(BotTask.Act(s, actor), pauseMs + timing.botDelayMs) {
+            state?.let { botAct(it, actor) }
         }
     }
 
+    /** Lets [step] happen after [delayMs], unless the same [task] is planned already (then that one stays). */
+    private fun planBot(task: BotTask, delayMs: Long, step: () -> Unit) {
+        stopTimer()
+        if (botJob?.isActive == true && botTask?.sameAs(task) == true) return
+        botJob?.cancel()
+        botTask = task
+        botJob = scope.launch {
+            delay(delayMs)
+            botJob = null
+            step()
+        }
+    }
+
+    /** No bot is to act; with [s] a human is, who gets [timeoutMs]. */
+    private fun waitForHumans(s: GameState? = null, timeoutMs: Long? = timing.turnTimeoutMs) {
+        botJob?.cancel()
+        botJob = null
+        if (s == null) stopTimer() else startTimer(s, timeoutMs)
+    }
+
     /** A human has to decide: after the timeout the bot decides for them (same timer while [s] is unchanged). */
-    private fun startTimer(s: GameState, timeoutMs: Long? = timing.turnTimeoutMs) {
+    private fun startTimer(s: GameState, timeoutMs: Long?) {
         val timeout = timeoutMs ?: return stopTimer()
         if (timerState === s && timeoutJob?.isActive == true) return
         stopTimer()
@@ -624,12 +650,12 @@ class Room(
         }
     }
 
-    private fun recordMatch(s: GameState, winningTeam: Int?) {
+    private fun recordMatch(s: GameState, winningTeam: Int?, endedAt: Long = clock()) {
         matchLog.record(
             MatchRecord(
                 room = code,
                 startedAt = matchStartedAt,
-                endedAt = clock(),
+                endedAt = endedAt,
                 rounds = s.roundNumber,
                 scores = s.scores.toList(),
                 winningTeam = winningTeam,

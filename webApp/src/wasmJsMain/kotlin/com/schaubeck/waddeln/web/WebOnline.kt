@@ -21,7 +21,7 @@ object BrowserSockets : OnlineSocketFactory {
             url,
             onOpen = { listener.onOpen(socket) },
             onMessage = { text -> listener.onMessage(socket, text) },
-            onClose = { reason -> listener.onClosed(socket, reason.ifEmpty { null }) },
+            onClose = { code, reason -> listener.onClosed(socket, code, reason.ifEmpty { null }) },
         ) ?: return null
         socket.handle = handle
         return socket
@@ -74,14 +74,14 @@ fun roomCodeChanges(): Flow<String> = callbackFlow {
 }
 
 /** Opens a WebSocket; null if the browser refuses the address. */
-private fun openSocket(url: String, onOpen: () -> Unit, onMessage: (String) -> Unit, onClose: (String) -> Unit): JsAny? = js(
+private fun openSocket(url: String, onOpen: () -> Unit, onMessage: (String) -> Unit, onClose: (Int, String) -> Unit): JsAny? = js(
     """
     {
       let ws;
       try { ws = new WebSocket(url); } catch (e) { return null; }
       ws.onopen = () => onOpen();
       ws.onmessage = (e) => { if (typeof e.data === 'string') onMessage(e.data); };
-      ws.onclose = (e) => onClose(e.wasClean ? '' : ('code ' + e.code + (e.reason ? ', ' + e.reason : '')));
+      ws.onclose = (e) => onClose(e.code, e.wasClean ? '' : ('code ' + e.code + (e.reason ? ', ' + e.reason : '')));
       return ws;
     }
     """,

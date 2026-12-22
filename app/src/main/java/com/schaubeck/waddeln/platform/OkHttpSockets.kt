@@ -44,10 +44,10 @@ class OkHttpSockets : OnlineSocketFactory {
                 webSocket.close(1000, null)
             }
 
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = listener.onClosed(this@Socket, null)
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = listener.onClosed(this@Socket, code, null)
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
-                listener.onClosed(this@Socket, t.message ?: t.toString())
+                listener.onClosed(this@Socket, null, t.message ?: t.toString())
         }
     }
 

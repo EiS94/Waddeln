@@ -23,6 +23,12 @@ const val PROTOCOL_VERSION = 3
 /** Path of the WebSocket endpoint. */
 const val WS_PATH = "/ws"
 
+/** WebSocket close codes the server uses. */
+const val CLOSE_NORMAL = 1000
+
+/** The same player connected again elsewhere (e.g. in a second browser tab): do not reconnect by yourself. */
+const val CLOSE_REPLACED = 4001
+
 /** Room codes: 5 characters, ~33 million possibilities. */
 const val ROOM_CODE_LENGTH = 5
 

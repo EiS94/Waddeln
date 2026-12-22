@@ -3,6 +3,7 @@ package com.schaubeck.waddeln.online
 import com.schaubeck.waddeln.platform.Log
 import com.schaubeck.waddeln.platform.OnlineSocket
 import com.schaubeck.waddeln.platform.OnlineSocketFactory
+import com.schaubeck.waddeln.protocol.CLOSE_REPLACED
 import com.schaubeck.waddeln.protocol.ClientMessage
 import com.schaubeck.waddeln.protocol.ServerMessage
 import com.schaubeck.waddeln.protocol.decodeServerMessage
@@ -23,6 +24,8 @@ class OnlineClient(
     private val scope: CoroutineScope,
     private val onConnected: (Boolean) -> Unit,
     private val onMessage: (ServerMessage) -> Unit,
+    /** The player connected elsewhere (e.g. a second browser tab); we stay disconnected until [reconnectNow] or [start]. */
+    private val onReplaced: () -> Unit,
 ) {
     private var socket: OnlineSocket? = null
     private var url: String? = null
@@ -94,10 +97,17 @@ class OnlineClient(
             onMain { if (socket === this@OnlineClient.socket) onMessage(message) }
         }
 
-        override fun onClosed(socket: OnlineSocket, reason: String?) = onMain {
+        override fun onClosed(socket: OnlineSocket, code: Int?, reason: String?) = onMain {
             if (reason != null) Log.i(TAG, "Connection failed: $reason")
-            lost(socket)
+            if (code == CLOSE_REPLACED) replaced(socket) else lost(socket)
         }
+    }
+
+    /** Reconnecting by itself would push the other one off the seat, which would do the same to us, and so on. */
+    private fun replaced(closed: OnlineSocket) {
+        if (closed !== socket) return
+        socket = null
+        onReplaced()
     }
 
     /** Tries again after a growing pause (1, 2, 4, 8 s, then every 10 s). */

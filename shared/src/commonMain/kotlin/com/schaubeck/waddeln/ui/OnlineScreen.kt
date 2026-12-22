@@ -95,10 +95,11 @@ private fun ConnectionLine(connection: ConnectionState, serverUrl: String) {
         ConnectionState.OFF, ConnectionState.CONNECTING -> stringResource(Res.string.online_connecting) to Color.White
         ConnectionState.CONNECTED -> stringResource(Res.string.online_connected) to Color(0xFFA5D6A7)
         ConnectionState.LOST -> stringResource(Res.string.online_lost) to Color(0xFFFFAB91)
+        ConnectionState.REPLACED -> stringResource(Res.string.online_replaced) to Color(0xFFFFAB91)
     }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (connection != ConnectionState.CONNECTED) {
+            if (connection != ConnectionState.CONNECTED && connection != ConnectionState.REPLACED) {
                 CircularProgressIndicator(color = Highlight, strokeWidth = 2.dp, modifier = Modifier.height(16.dp))
             }
             Text(text, color = color, fontSize = 14.sp)

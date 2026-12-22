@@ -1,5 +1,6 @@
 package com.schaubeck.waddeln.server
 
+import com.schaubeck.waddeln.protocol.CLOSE_NORMAL
 import com.schaubeck.waddeln.protocol.ServerMessage
 import com.schaubeck.waddeln.protocol.WS_PATH
 import com.schaubeck.waddeln.protocol.decodeClientMessage
@@ -89,6 +90,7 @@ fun Application.waddeln(server: GameServer, gameThread: CoroutineDispatcher, web
         webSocket(WS_PATH) {
             val session = this
             val outgoing = Channel<ServerMessage>(MAX_QUEUED_MESSAGES)
+            var closeCode = CLOSE_NORMAL // set before [outgoing] is closed, read after
             val connection = object : Connection {
                 override fun send(message: ServerMessage) {
                     // An app that stops reading must not fill the memory: it is disconnected and reconnects.
@@ -99,7 +101,8 @@ fun Application.waddeln(server: GameServer, gameThread: CoroutineDispatcher, web
                     }
                 }
 
-                override fun close() {
+                override fun close(code: Int) {
+                    closeCode = code
                     outgoing.close()
                 }
             }
@@ -113,7 +116,7 @@ fun Application.waddeln(server: GameServer, gameThread: CoroutineDispatcher, web
             }
             val sender = launch {
                 for (message in outgoing) send(Frame.Text(message.encode()))
-                close() // the server dropped this connection (same player connected again)
+                close(CloseReason(closeCode.toShort(), "")) // the server dropped this connection
             }
             try {
                 for (frame in incoming) {
@@ -126,7 +129,8 @@ fun Application.waddeln(server: GameServer, gameThread: CoroutineDispatcher, web
                             try {
                                 server.onMessage(client, message)
                             } catch (e: Exception) {
-                                log.error("Failed to handle {}", message, e)
+                                // Only the kind of message: a hello contains the secret player id.
+                                log.error("Failed to handle {}", message::class.simpleName, e)
                             }
                         }
                     }

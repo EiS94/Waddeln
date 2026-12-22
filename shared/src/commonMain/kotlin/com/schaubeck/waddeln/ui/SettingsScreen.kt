@@ -221,7 +221,7 @@ fun TextSetting(
 ) {
     OutlinedTextField(
         value = value,
-        onValueChange = { onValueChange(it.take(maxLength)) },
+        onValueChange = { onValueChange(it.take(maxLength).let { t -> if (t.lastOrNull()?.isHighSurrogate() == true) t.dropLast(1) else t }) },
         label = { Text(label) },
         placeholder = { Text(placeholder) },
         singleLine = true,

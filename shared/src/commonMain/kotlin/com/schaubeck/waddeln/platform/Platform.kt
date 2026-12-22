@@ -85,8 +85,8 @@ interface OnlineSocket {
         fun onOpen(socket: OnlineSocket)
         fun onMessage(socket: OnlineSocket, text: String)
 
-        /** The connection ended or could not be made; [reason] is for the log. */
-        fun onClosed(socket: OnlineSocket, reason: String?)
+        /** The connection ended (with the WebSocket close [code], if known) or could not be made; [reason] is for the log. */
+        fun onClosed(socket: OnlineSocket, code: Int?, reason: String?)
     }
 }
 

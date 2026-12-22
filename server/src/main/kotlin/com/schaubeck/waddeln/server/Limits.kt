@@ -49,7 +49,9 @@ class TokenBucket(private val capacity: Int, private val intervalMs: Long, priva
 
     private fun refill() {
         val now = clock()
-        tokens = minOf(capacity.toDouble(), tokens + (now - updated).toDouble() / intervalMs)
+        // The system clock may be set back; that must not cost tokens.
+        val passed = (now - updated).coerceAtLeast(0)
+        tokens = minOf(capacity.toDouble(), tokens + passed.toDouble() / intervalMs)
         updated = now
     }
 }

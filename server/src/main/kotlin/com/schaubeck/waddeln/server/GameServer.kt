@@ -1,5 +1,7 @@
 package com.schaubeck.waddeln.server
 
+import com.schaubeck.waddeln.protocol.CLOSE_NORMAL
+import com.schaubeck.waddeln.protocol.CLOSE_REPLACED
 import com.schaubeck.waddeln.protocol.ClientMessage
 import com.schaubeck.waddeln.protocol.MAX_NAME_LENGTH
 import com.schaubeck.waddeln.protocol.PROTOCOL_VERSION
@@ -17,7 +19,9 @@ import kotlin.random.asKotlinRandom
 /** Sends messages to one connected app; must not block. */
 interface Connection {
     fun send(message: ServerMessage)
-    fun close()
+
+    /** Closes the WebSocket with [code]. */
+    fun close(code: Int = CLOSE_NORMAL)
 }
 
 /** One WebSocket connection from [ip] (see [networkOf]); [playerId] is known after [ClientMessage.Hello]. */
@@ -31,7 +35,7 @@ class Client(private val connection: Connection, val ip: String, internal val me
     internal var flooded = false
 
     fun send(message: ServerMessage) = connection.send(message)
-    fun close() = connection.close()
+    fun close(code: Int = CLOSE_NORMAL) = connection.close(code)
 }
 
 /**
@@ -193,7 +197,7 @@ class GameServer(
         // The same player connected again (e.g. new network): the old connection is dropped.
         clients.filter { it !== client && it.playerId == hello.playerId }.forEach {
             it.playerId = null
-            it.close()
+            it.close(CLOSE_REPLACED)
         }
         val room = playerRooms[hello.playerId]
         if (room == null) {
@@ -302,7 +306,16 @@ class GameServer(
  */
 internal fun cleanName(name: String): String =
     name.trim().filter { !it.isISOControl() && (Character.getType(it) != Character.FORMAT.toInt() || it == ZERO_WIDTH_JOINER) }
-        .take(MAX_NAME_LENGTH).trim()
+        .take(MAX_NAME_LENGTH).withoutBrokenSurrogates().trim()
+
+/** Without halves of emoji (e.g. one cut in two): such a text cannot be written to a file. */
+private fun String.withoutBrokenSurrogates(): String = filterIndexed { i, c ->
+    when {
+        c.isHighSurrogate() -> getOrNull(i + 1)?.isLowSurrogate() == true
+        c.isLowSurrogate() -> getOrNull(i - 1)?.isHighSurrogate() == true
+        else -> true
+    }
+}
 
 private const val ZERO_WIDTH_JOINER = '‍'
 

@@ -200,6 +200,9 @@ class StatsTracker(private val onRound: (RoundRecord) -> Unit) {
     private fun record(obs: Observation, won: Boolean, points: Int, reason: RoundEndReason): RoundRecord {
         val me = obs.player
         val played = obs.completedTricks.flatMap { it.plays } + obs.currentTrick
+        // After an accepted Schlagwechsel the dealer announced the Schlag and the player after him the Farbe.
+        val swapped = obs.schlagwechsel?.accepted == true
+        val forehand = nextPlayer(obs.dealer)
         val hand = played.filter { it.player == me }.map { it.card } + obs.hand
         return RoundRecord(
             won = won,
@@ -207,8 +210,8 @@ class StatsTracker(private val onRound: (RoundRecord) -> Unit) {
             reason = reason,
             ownTricks = obs.completedTricks.count { it.winner == me },
             opponentTricks = obs.tricksWon[1 - obs.team],
-            schlag = obs.schlag.takeIf { me == nextPlayer(obs.dealer) },
-            farbe = obs.farbe.takeIf { me == obs.dealer },
+            schlag = obs.schlag.takeIf { me == if (swapped) obs.dealer else forehand },
+            farbe = obs.farbe.takeIf { me == if (swapped) forehand else obs.dealer },
             hand = hand.distinct(),
             trump = obs.trump,
             schubs = schubs.toList(),

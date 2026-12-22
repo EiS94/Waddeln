@@ -333,6 +333,7 @@
     <string name="online_connected">Mit dem Server verbunden</string>
     <string name="online_lost">Keine Verbindung – neuer Versuch läuft …</string>
     <string name="online_server">Server: %1$s (änderbar in den Einstellungen)</string>
+    <string name="online_replaced">Waddeln ist noch in einem anderen Tab oder Fenster offen. Lade die Seite neu, um hier weiterzuspielen.</string>
     <string name="online_no_connection">Keine Verbindung zum Server.</string>
     <string name="online_unreachable">Server nicht erreichbar.</string>
     <string name="online_nickname_title">Dein Spitzname</string>

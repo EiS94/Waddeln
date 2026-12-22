@@ -47,12 +47,16 @@ class StatsTest {
         var stats = Stats()
         val tracker = StatsTracker { stats = stats.with(it) }
         val truth = Truth()
+        val swaps = Random(seed)
         repeat(matches) {
             var state = Waddeln.newMatch(random)
             while (state.phase != Phase.MATCH_OVER) {
                 if (state.phase == Phase.ROUND_OVER) {
                     state = Waddeln.startNextRound(state, Deal.random(random))
                 } else {
+                    if (Waddeln.canProposeSchlagwechsel(state, state.forehand) && swaps.nextBoolean()) {
+                        state = Waddeln.answerSchlagwechsel(Waddeln.proposeSchlagwechsel(state, state.forehand), state.dealer, swaps.nextBoolean())
+                    }
                     val actor = actor(state)
                     val action = agents[actor].chooseAction(state.observationFor(actor), Waddeln.legalActions(state, actor))
                     count(truth, state, actor, action)
