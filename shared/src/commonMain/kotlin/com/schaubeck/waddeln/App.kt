@@ -29,6 +29,7 @@ import com.schaubeck.waddeln.ui.AppFrame
 import com.schaubeck.waddeln.ui.GameScreen
 import com.schaubeck.waddeln.ui.LocalAppFonts
 import com.schaubeck.waddeln.ui.LocalSharing
+import com.schaubeck.waddeln.ui.LocalStrings
 import com.schaubeck.waddeln.ui.LocalTableStyle
 import com.schaubeck.waddeln.ui.MainMenu
 import com.schaubeck.waddeln.ui.OnlineScreen
@@ -86,7 +87,7 @@ fun WaddelnApp(
         viewModel.saveMatch()
     }
 
-    CompositionLocalProvider(LocalTableSound provides sound, LocalSharing provides sharing, LocalAppFonts provides fonts) { MaterialTheme {
+    CompositionLocalProvider(LocalStrings provides texts, LocalTableSound provides sound, LocalSharing provides sharing, LocalAppFonts provides fonts) { MaterialTheme {
         val ui by viewModel.ui.collectAsStateWithLifecycle()
         val online by onlineViewModel.ui.collectAsStateWithLifecycle()
         sound.effectsOn = ui.settings.soundEffects

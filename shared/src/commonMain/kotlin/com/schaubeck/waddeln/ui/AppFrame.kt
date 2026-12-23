@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schaubeck.waddeln.resources.*
-import org.jetbrains.compose.resources.stringResource
 
 /**
  * Fonts the screens ask for by kind. Android has them as system fonts; the browser has none, so the

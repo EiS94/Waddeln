@@ -2,8 +2,6 @@ package com.schaubeck.waddeln.ui
 
 import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringArrayResource
-import org.jetbrains.compose.resources.stringResource
 import com.schaubeck.waddeln.resources.*
 import com.schaubeck.waddeln.rules.BASE_GAME_VALUE
 import com.schaubeck.waddeln.rules.Rank
@@ -46,7 +44,7 @@ object Texts {
     fun schubCall(strings: Strings, gameValue: Int): String = schubCall(strings.array(Res.array.schub_calls), gameValue)
 
     @Composable
-    fun schubCall(gameValue: Int): String = schubCall(stringArrayResource(Res.array.schub_calls), gameValue)
+    fun schubCall(gameValue: Int): String = schubCall(LocalStrings.current.array(Res.array.schub_calls), gameValue)
 
     private fun schubCall(calls: List<String>, gameValue: Int): String =
         calls.getOrElse(gameValue - BASE_GAME_VALUE) { (gameValue + 1).toString() }
