@@ -129,6 +129,10 @@ Schub, „Schadder?“ samt Antwort und der Schlagwechsel. Bots reden überall g
 
 - Bevor ein Bot auf einen Schub antwortet, fragt er immer seinen Partner (Hinweis per Faustregel aus
   `PartnerHint.kt`).
+- Der Rat auf „Was soll ich machen?“ schränkt die Karten nicht ein (bis 1.6.1 schon): Bots, die ihm folgen
+  mussten, spielten deutlich schwächer. Das Netz sieht die Antwort weiter als Eingabe.
+- Am Tisch (App/Server) antwortet der Regel-Bot auf einen Schub mit `SchubAnswers.kt` (Siegchance ausrechnen);
+  das gibt es wie `SchubManners` und `RescueRule` im Training nicht.
 - Will er im ersten Stich den Haubi anspielen, fragt er vorher „Schadder?“ und entscheidet mit der
   Antwort neu (bei „Ja“ ohne Haubi). Im Training zählt nur diese zweite Entscheidung.
 - Ohne Haubi, aber mit mindestens 2 Trümpfen blufft er in 20 % der Fälle mit „Schadder?“

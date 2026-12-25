@@ -192,8 +192,8 @@ class OfflineGameTest {
     }
 
     @Test
-    fun `a bot told Nichts only takes the trick if every card would`() {
-        var checked = 0
+    fun `a bot told Nichts may take the trick all the same`() {
+        var taken = 0
         repeat(300) { seed ->
             val game = dealt(OfflineGame(Random(seed)))
             while (game.state.phase == Phase.SCHLAG || game.state.phase == Phase.FARBE || game.state.phase == Phase.PLAYING) {
@@ -207,11 +207,10 @@ class OfflineGameTest {
                 fun beats(card: Card) = trickWinnerIndex(lead + card, s.trump!!) == lead.size
                 val playable = Waddeln.playableCards(s, OfflineGame.PARTNER)
                 val played = (game.stepBot() as? BotStep.Acted)?.action as? Action.PlayCard ?: continue
-                if (beats(played.card)) assertTrue("only if every card takes the trick", playable.all(::beats))
-                checked++
+                if (beats(played.card) && !playable.all(::beats)) taken++
             }
         }
-        assertTrue("the partner bot asked often enough", checked > 20)
+        assertTrue("the answer is only advice", taken > 0)
     }
 
     @Test

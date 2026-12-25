@@ -3,6 +3,7 @@ package com.schaubeck.waddeln.rules
 import com.schaubeck.waddeln.rules.agent.Agent
 import com.schaubeck.waddeln.rules.agent.MatchRunner
 import com.schaubeck.waddeln.rules.agent.RuleBasedAgent
+import com.schaubeck.waddeln.rules.agent.SchubAnswers
 import com.schaubeck.waddeln.rules.agent.SchubManners
 import com.schaubeck.waddeln.rules.ml.MlAgent
 import java.io.File
@@ -136,7 +137,7 @@ class SchubStats {
     fun `schub statistics`() {
         val matches = System.getenv("SCHUB_STATS")?.toInt() ?: return
         timing()
-        measure("Rule-based", matches) { SchubManners(RuleBasedAgent(), Random(it.toLong())) }
+        measure("Rule-based", matches) { SchubManners(SchubAnswers(RuleBasedAgent(), Random(it + 1L)), Random(it.toLong())) }
         OrtQFunction(File("../models/waddeln.onnx").readBytes()).use { q ->
             measure("Before the brake (hard)", matches) { OldManners(MlAgent(q), Random(it.toLong())) }
             measure("Network (hard)", matches) { SchubManners(MlAgent(q), Random(it.toLong())) }

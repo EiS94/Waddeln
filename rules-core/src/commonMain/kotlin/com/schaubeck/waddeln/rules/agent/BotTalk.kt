@@ -17,7 +17,7 @@ import kotlin.random.Random
  *   Without the Haubi it sometimes asks as a bluff ([bluffsSchadet]).
  * - Second in a trick after an opponent led, it sometimes asks "Was soll ich machen?" if it could take
  *   the trick ([Advice.asks]); the partner answers with [Advice.answerFor] before the bot decides
- *   ([adviceBeforeTurn], see [Advice.allowedActions]).
+ *   ([adviceBeforeTurn]). The answer is only advice, the bot may still play any card.
  * - Before announcing the Schlag the player after the dealer may propose a Schlagwechsel
  *   ([Schlagwechsel.proposes]); the dealer answers with [Schlagwechsel.accepts]. This is talked
  *   about before the actor is chosen ([schlagwechselBeforeTurn]), since it changes who announces.
@@ -56,9 +56,9 @@ object BotTalk {
         return Waddeln.answerAdvice(asked, partner, Advice.answerFor(asked.observationFor(partner)))
     }
 
-    /** The actions [actor] chooses from, restricted by the answers to their "Schadder?" and "Was soll ich machen?". */
+    /** The actions [actor] chooses from, restricted by the answer to their "Schadder?". */
     fun allowedActions(state: GameState, actor: Int, legalActions: List<Action>): List<Action> =
-        Advice.allowedActions(state, actor, Schadet.allowedActions(state, actor, legalActions))
+        Schadet.allowedActions(state, actor, legalActions)
 
     /** True if [actor] wants to play [action] and should ask "Schadder?" first. */
     fun asksSchadet(state: GameState, actor: Int, action: Action): Boolean =

@@ -101,30 +101,19 @@ class AdviceTest {
     }
 
     @Test
-    fun `the answer restricts the cards a bot plays`() {
-        // Player 1 holds Haubi-Schlag, Max, Haubi and Schell Ass; Bello and Secher are unseen.
-        val asked = Waddeln.askAdvice(state(askerHand = "HO HK GO SA E8", lastHand = "EO G9 EK H8 GA").play("S8"), 1)
-        fun allowed(answer: TrickAdvice) = cardsAllowed(Waddeln.answerAdvice(asked, 3, answer), 1)
-
-        assertEquals(cards("E8"), allowed(TrickAdvice.NICHTS))
-        assertEquals(cards("HO GO SA"), allowed(TrickAdvice.STICHELN), "the Max cannot be beaten, so it is too high")
-        assertEquals(cards("HO"), allowed(TrickAdvice.MACHEN), "the Haubi-Schlag holds well enough, the Max is kept")
+    fun `the answer is only advice, every card may still be played`() {
+        val asked = Waddeln.askAdvice(state().play("S8"), 1)
+        for (answer in TrickAdvice.entries) {
+            assertEquals(cards("SA GU HO E8 H10"), cardsAllowed(Waddeln.answerAdvice(asked, 3, answer), 1))
+        }
     }
 
     @Test
-    fun `Machen takes the Max if the Haubi-Schlag is too risky`() {
-        // Haubi, Bello and Secher are unseen: the Haubi-Schlag would too often be beaten.
-        val asked = Waddeln.askAdvice(state(askerHand = "HO HK SA E8 H10", lastHand = "EO G9 EK H8 GA").play("S8"), 1)
-        assertEquals(cards("HK"), cardsAllowed(Waddeln.answerAdvice(asked, 3, TrickAdvice.MACHEN), 1))
-    }
-
-    @Test
-    fun `a bot asks before playing second and follows the answer`() {
+    fun `a bot asks before playing second`() {
         val s = state().play("S8")
         assertTrue(Advice.mayAsk(s, 1))
-        val (talked, action) = BotTalk.decide(s, 1, RuleBasedAgent(), fixedRandom(0.0))
+        val (talked, _) = BotTalk.decide(s, 1, RuleBasedAgent(), fixedRandom(0.0))
         assertEquals(AdviceTalk(1, 0, TrickAdvice.STICHELN), talked.advice.single())
-        assertEquals(Action.PlayCard(c("SA")), action, "the cheapest card that takes the trick and can still be beaten")
     }
 
     @Test
@@ -134,13 +123,6 @@ class AdviceTest {
         assertFalse(Advice.asks(s, 1, fixedRandom(Advice.ASK_CHANCE)))
         val (talked, _) = BotTalk.decide(s, 1, RuleBasedAgent(), fixedRandom(0.99))
         assertTrue(talked.advice.isEmpty())
-    }
-
-    @Test
-    fun `on Nichts a bot that must take the trick plays its cheapest card`() {
-        // Every card of player 1 beats the Schell 8: the Ass is the cheapest of them.
-        val asked = Waddeln.askAdvice(state(askerHand = "HO HK GO SA GU", lastHand = "EO G9 EK H8 GA").play("S8"), 1)
-        assertEquals(cards("SA"), cardsAllowed(Waddeln.answerAdvice(asked, 3, TrickAdvice.NICHTS), 1))
     }
 
     /** A [Random] whose nextDouble() is always [value]. */

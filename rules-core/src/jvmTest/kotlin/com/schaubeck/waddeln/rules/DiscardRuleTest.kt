@@ -52,6 +52,17 @@ class DiscardRuleTest {
     }
 
     @Test
+    fun `the open bottom card cannot beat the partner's card any more`() {
+        // Haubi Gras Ass lies open under the deck, the Kritten are played: the partner's Schell Ass is boss.
+        val s = playingWith(hands, Rank.ASS, Suit.GRAS).play("SA", "S8")
+        val obs = s.observationFor(2).copy(completedTricks = listOf(Trick(Card.KRITTEN.map { Play(1, it) }, 1)))
+        val cheap = Action.PlayCard(c("HU"))
+        fun beaten(o: Observation) = DiscardRule.apply(o, listOf(Action.PlayCard(Card.MAX), cheap), Action.PlayCard(Card.MAX))
+        assertEquals(Action.PlayCard(Card.MAX), beaten(obs.copy(visibleBottomCard = c("GK"))), "somebody may hold the Haubi")
+        assertEquals(cheap, beaten(obs.copy(visibleBottomCard = c("GA"))))
+    }
+
+    @Test
     fun `no change when the card takes the trick over`() {
         // Partner 0 leads Schell 9 (plain), opponent plays Schell 8: Schell Unter would take over within the team
         val s = playingWith(hands, Rank.ASS, Suit.GRAS).play("S9", "S8")

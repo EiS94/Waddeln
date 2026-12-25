@@ -12,11 +12,11 @@ import com.schaubeck.waddeln.rules.trickWinnerIndex
  */
 object LastTrick {
 
-    /** From this chance to take the trick on, the player stays. */
-    const val STAY_FROM = 0.5
-
-    /** Stay or go, or null if the partner still holds cards (then the usual decision applies). */
-    fun shouldStay(obs: Observation): Boolean? = ourChance(obs)?.let { it >= STAY_FROM }
+    /**
+     * Stay or go, or null if the partner still holds cards (then the usual decision applies). Staying is
+     * worth it from [MatchValue.stayFrom] on, well below one half: going loses the game for sure.
+     */
+    fun shouldStay(obs: Observation): Boolean? = ourChance(obs)?.let { it >= MatchValue.stayFrom(obs) }
 
     /**
      * Chance that our team takes the trick with the partner's card already played and the own card
@@ -29,7 +29,7 @@ object LastTrick {
         val cards = obs.currentTrick.map { it.card } + obs.hand.take(1)
         val players = obs.currentTrick.map { it.player } + listOf(obs.player).take(obs.hand.size.coerceAtMost(1))
         if (teamOf(players[trickWinnerIndex(cards, trump)]) != obs.team) return 0.0
-        val unknown = PartnerHints.unseen(obs) - obs.visibleBottomCard
+        val unknown = PartnerHints.unseen(obs)
         val beaters = unknown.count { trickWinnerIndex(cards + it, trump) == cards.size }
         val opponents = (0 until PLAYER_COUNT).filter { p -> p !in players && teamOf(p) != obs.team }
         return PartnerHints.chanceNoneAmong(unknown.size, beaters, opponents.sumOf { obs.handSizes[it] })

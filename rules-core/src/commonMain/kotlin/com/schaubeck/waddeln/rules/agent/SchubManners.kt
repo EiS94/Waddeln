@@ -47,6 +47,9 @@ class SchubManners(private val base: Agent, private val random: Random = Random.
         /** Deals sampled for [winChance]. */
         const val SAMPLES = 40
 
+        /** Deals drawn at most per counted one, if some do not fit. */
+        private const val TRIES_PER_SAMPLE = 5
+
         /** Chance to keep a risky Schub at [winChance]: rising from [BLUFF_CHANCE] to 1 between the two limits. */
         fun keepChance(winChance: Double): Double {
             val t = ((winChance - UNLIKELY_UP_TO) / (SURE_FROM - UNLIKELY_UP_TO)).coerceIn(0.0, 1.0)
@@ -82,7 +85,7 @@ class SchubManners(private val base: Agent, private val random: Random = Random.
             val trump = obs.trump ?: return false
             if (obs.tricksWon[obs.team] != TRICKS_TO_WIN - 1) return false
             val trick = obs.currentTrick.map { it.card }
-            val unseen = PartnerHints.unseen(obs) - obs.visibleBottomCard
+            val unseen = PartnerHints.unseen(obs)
 
             fun sure(cards: List<Card>, winner: Int): Boolean {
                 if (teamOf(winner) != obs.team) return false
@@ -112,7 +115,7 @@ class SchubManners(private val base: Agent, private val random: Random = Random.
             val ownLeft = (trick.size until PLAYER_COUNT).map { (obs.trickLeader + it) % PLAYER_COUNT }.filter { teamOf(it) == obs.team }
             val candidates = buildSet {
                 if (obs.player in ownLeft) addAll(obs.hand)
-                if (ownLeft.any { it != obs.player }) addAll(PartnerHints.unseen(obs) - obs.visibleBottomCard)
+                if (ownLeft.any { it != obs.player }) addAll(PartnerHints.unseen(obs))
             }
             return candidates.none { trickWinnerIndex(trick + it, trump) == trick.size }
         }
@@ -124,17 +127,21 @@ class SchubManners(private val base: Agent, private val random: Random = Random.
         }
 
         /** Share of deals of the unseen cards in which the own team wins the game with open, perfect play. */
-        fun winChance(obs: Observation, random: Random, samples: Int = SAMPLES): Double {
-            val trump = obs.trump ?: return 0.0
+        fun winChance(obs: Observation, random: Random, samples: Int = SAMPLES): Double = winChanceOrNull(obs, random, samples) ?: 0.0
+
+        /** Like [winChance], only counting deals that [fits] accepts; null if none was found. */
+        fun winChanceOrNull(obs: Observation, random: Random, samples: Int = SAMPLES, fits: (List<List<Card>>) -> Boolean = { true }): Double? {
+            val trump = obs.trump ?: return null
             val solver = DoubleDummy(trump, obs.team)
             var dealt = 0
             var won = 0
-            repeat(samples) {
-                val hands = HandSampler.sample(obs, random) ?: return@repeat
+            repeat(samples * TRIES_PER_SAMPLE) {
+                if (dealt == samples) return@repeat
+                val hands = HandSampler.sample(obs, random)?.takeIf(fits) ?: return@repeat
                 dealt++
                 if (solver.teamWins(hands, obs.trickLeader, obs.currentTrick, obs.tricksWon, obs.completedTricks.size)) won++
             }
-            return if (dealt == 0) 0.0 else won.toDouble() / dealt
+            return if (dealt == 0) null else won.toDouble() / dealt
         }
     }
 }

@@ -6,8 +6,8 @@ BotTalk.kt.
   schadet_answer(), and the bot decides again knowing the answer (see allowed_actions()).
   Without the Haubi it sometimes asks as a bluff (bluffs_schadet()).
 - Second in a trick after an opponent led, it sometimes asks "Was soll ich machen?" if it could take the
-  trick (advice_before_turn()); the partner answers with advice_answer() and the answer restricts the cards
-  (allowed_actions()).
+  trick (advice_before_turn()); the partner answers with advice_answer(). It is only
+  advice: the bot may still play any card.
 - Before announcing the Schlag the player after the dealer may propose a Schlagwechsel; the dealer
   answers at once (schlagwechsel_before_turn(), called before the actor is chosen).
 """
@@ -17,6 +17,7 @@ import random as _random
 
 from . import engine as E
 from .engine import ASS, CARD_OFFSET, A_SCHUB, KOENIG, KRITTE_SET, NO_TRUMP, OBER, TEN, TRICKS_TO_WIN, Observation
+from .match_value import MatchValue
 
 # PartnerHint ordinals
 NOTHING, LITTLE, ONE_TRICK, TWO_TRICKS, ALL_TRICKS = range(5)
@@ -30,7 +31,9 @@ _ALL_TRICKS_MARGIN = 0.25
 
 
 def _unseen(obs: Observation) -> list[int]:
+    """PartnerHints.unseen: neither in the own hand nor played nor the open bottom card."""
     seen = set(obs.hand)
+    seen.add(obs.visible_bottom_card)
     seen.update(c for _, c in obs.current_trick)
     for plays, _ in obs.completed_tricks:
         seen.update(c for _, c in plays)
@@ -58,7 +61,7 @@ def our_chance(obs: Observation) -> float:
         return 0.5
     cards = [c for _, c in obs.current_trick]
     winner = E.team_of(obs.current_trick[E.trick_winner_index(cards, st)][0])
-    unknown = [c for c in _unseen(obs) if c != obs.visible_bottom_card]
+    unknown = _unseen(obs)
     beaters = sum(1 for c in unknown if E.trick_winner_index(cards + [c], st) == len(cards))
     played = {p for p, _ in obs.current_trick}
     slots = sum(obs.hand_sizes[p] for p in range(E.PLAYER_COUNT)
@@ -85,7 +88,20 @@ def hint_trick(obs: Observation) -> int:
     return TRICK_NONE
 
 
-_STAY_FROM = 0.5
+_MIN_STAY_FROM = 0.05
+_match_value: MatchValue | None = None
+
+
+def stay_from(obs: Observation) -> float:
+    """MatchValue.stayFrom: chance to win the game from which staying at a Schub is better than going."""
+    global _match_value
+    if _match_value is None:
+        _match_value = MatchValue()
+    own, opp, g = obs.scores[obs.team], obs.scores[1 - obs.team], obs.game_value
+    go = _match_value.win_chance(own, opp + g)
+    lose = _match_value.win_chance(own, opp + g + 1)
+    win = _match_value.win_chance(own + g + 1, opp)
+    return max((go - lose) / (win - lose), _MIN_STAY_FROM)
 
 
 def last_trick_chance(obs: Observation) -> float | None:
@@ -97,7 +113,7 @@ def last_trick_chance(obs: Observation) -> float | None:
     players = [p for p, _ in obs.current_trick] + [obs.player][:min(len(obs.hand), 1)]
     if E.team_of(players[E.trick_winner_index(cards, st)]) != obs.team:
         return 0.0
-    unknown = [c for c in _unseen(obs) if c != obs.visible_bottom_card]
+    unknown = _unseen(obs)
     beaters = sum(1 for c in unknown if E.trick_winner_index(cards + [c], st) == len(cards))
     slots = sum(obs.hand_sizes[p] for p in range(E.PLAYER_COUNT) if p not in players and E.team_of(p) != obs.team)
     return _chance_none_among(len(unknown), beaters, slots)
@@ -106,7 +122,7 @@ def last_trick_chance(obs: Observation) -> float | None:
 def last_trick_should_stay(obs: Observation) -> bool | None:
     """LastTrick.shouldStay."""
     chance = last_trick_chance(obs)
-    return None if chance is None else chance >= _STAY_FROM
+    return None if chance is None else chance >= stay_from(obs)
 
 
 def sure_tricks(obs: Observation) -> int:
@@ -247,13 +263,12 @@ def schadet_allowed_actions(state: E.State, player: int, legal: list[int]) -> li
 
 
 def allowed_actions(state: E.State, player: int, legal: list[int]) -> list[int]:
-    """BotTalk.allowedActions: restricted by the answers to "Schadder?" and "Was soll ich machen?"."""
-    return advice_allowed_actions(state, player, schadet_allowed_actions(state, player, legal))
+    """BotTalk.allowedActions: restricted by the answer to "Schadder?"."""
+    return schadet_allowed_actions(state, player, legal)
 
 
 # ---- "Was soll ich machen?" (Advice.kt) ----
 
-MACHEN_SAFE = 0.5
 ASK_CHANCE = 0.6
 NICHTS_FROM = 0.6
 
@@ -278,7 +293,7 @@ def advice_answer(obs: Observation) -> int:
     if st is None or not obs.current_trick:
         return E.ADVICE_NICHTS
     lead = [c for _, c in obs.current_trick]
-    unknown = [c for c in _unseen(obs) if c != obs.visible_bottom_card]
+    unknown = _unseen(obs)
     lead_beaters = [u for u in unknown if _beats(lead, u, st)]
     opponent = (obs.player + E.PLAYER_COUNT - 1) % E.PLAYER_COUNT
     chance = 0.0
@@ -291,42 +306,6 @@ def advice_answer(obs: Observation) -> int:
     if chance >= NICHTS_FROM or not lead_beaters:
         return E.ADVICE_NICHTS
     return E.ADVICE_MACHEN
-
-
-def _hold_chance(obs: Observation, lead: list[int], card: int, st) -> float:
-    """Advice.holdChance: the next opponent holds no unseen card that beats the card."""
-    unknown = [c for c in _unseen(obs) if c != obs.visible_bottom_card]
-    beaters = sum(1 for u in unknown if _beats(lead + [card], u, st))
-    return _chance_none_among(len(unknown), beaters, obs.hand_sizes[E.next_player(obs.player)])
-
-
-def advice_allowed_actions(state: E.State, player: int, legal: list[int]) -> list[int]:
-    """Advice.allowedActions: restricted once the player's own "Was soll ich machen?" was answered."""
-    answer = E.advice_for(state, player)
-    st = state.strengths
-    if answer is None or st is None:
-        return legal
-    obs = E.observe(state, player)
-    lead = [c for _, c in obs.current_trick]
-    cards = [a - CARD_OFFSET for a in legal if CARD_OFFSET <= a < A_SCHUB]
-    beaters = [c for c in cards if _beats(lead, c, st)]
-    if answer == E.ADVICE_NICHTS:
-        chosen = [c for c in cards if c not in beaters]
-        if not chosen and beaters:
-            chosen = [min(beaters, key=lambda c: E.rank_of(c) if st[c] == NO_TRUMP else 100 + st[c])]
-    elif answer == E.ADVICE_STICHELN:
-        chosen = [c for c in beaters if _hold_chance(obs, lead, c, st) < 1.0] or beaters
-    else:
-        haubi = state.haubi
-        strong = [c for c in beaters if c in KRITTE_SET or c == haubi or E.rank_of(c) == state.schlag]
-        if not strong:
-            chosen = beaters
-        else:
-            safe = [c for c in strong if _hold_chance(obs, lead, c, st) >= MACHEN_SAFE]
-            chosen = [min(safe, key=lambda c: st[c])] if safe else strong
-    if not chosen:
-        return legal
-    return [a for a in legal if not (CARD_OFFSET <= a < A_SCHUB) or a - CARD_OFFSET in chosen]
 
 
 def advice_before_turn(state: E.State, actor: int, rng: _random.Random) -> None:

@@ -50,7 +50,6 @@ object DiscardRule {
         if (trick.size == PLAYER_COUNT - 1) return true
         val s = trump.strength(winning.card)
         if (s == Trump.NO_TRUMP) return false
-        val seen = obs.hand + trick.map { it.card } + obs.completedTricks.flatMap { t -> t.plays.map { it.card } }
-        return Card.ALL.none { it !in seen && trump.strength(it) > s }
+        return PartnerHints.unseen(obs).none { trump.strength(it) > s }
     }
 }

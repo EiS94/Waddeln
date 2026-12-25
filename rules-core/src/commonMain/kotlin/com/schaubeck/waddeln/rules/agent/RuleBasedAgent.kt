@@ -34,7 +34,7 @@ class RuleBasedAgent : Agent {
                     Action.Gehen
                 }
             else -> {
-                val cards = legalActions.filterIsInstance<Action.PlayCard>().map { it.card }
+                val cards = KrittenRule.allowed(observation, legalActions).filterIsInstance<Action.PlayCard>().map { it.card }
                 if (Action.Schub in legalActions && shouldSchub(observation)) return Action.Schub
                 if (cards.isEmpty()) return legalActions.first()
                 Action.PlayCard(chooseCard(observation, cards))
@@ -73,7 +73,8 @@ class RuleBasedAgent : Agent {
         val winners = playable.filter { card -> trickWinnerIndex(trickCards + card, trump) == trick.size }
         if (winners.isEmpty()) return cheapest(playable, trump)
         if (partnerWinning) {
-            // Partner is winning but could be beaten: only overtake with a card nobody can beat.
+            // Partner is winning but could be beaten: overtake only in a deciding trick, with a card nobody can beat.
+            if (obs.tricksWon.none { it == TRICKS_TO_WIN - 1 }) return cheapest(playable, trump)
             return winners.filter { isBoss(it, obs, trump) }.minByOrNull { value(it, trump) } ?: cheapest(playable, trump)
         }
         if (isLast) return winners.minBy { value(it, trump) }
@@ -99,15 +100,11 @@ class RuleBasedAgent : Agent {
         return if (s == Trump.NO_TRUMP) card.rank.ordinal else 100 + s
     }
 
-    private fun seenCards(obs: Observation): Set<Card> =
-        (obs.hand + obs.currentTrick.map { it.card } + obs.completedTricks.flatMap { t -> t.plays.map { it.card } }).toSet()
-
     /** True if no trump outside the known cards can beat [card]. */
     private fun isBoss(card: Card, obs: Observation, trump: Trump): Boolean {
         val s = trump.strength(card)
         if (s == Trump.NO_TRUMP) return false
-        val seen = seenCards(obs)
-        return Card.ALL.none { it !in seen && trump.strength(it) > s }
+        return PartnerHints.unseen(obs).none { trump.strength(it) > s }
     }
 
     // ---- Schub -----------------------------------------------------------------------------
@@ -115,8 +112,7 @@ class RuleBasedAgent : Agent {
     /** Estimated number of further tricks the own team wins. */
     private fun expectedTricks(obs: Observation): Double {
         val trump = obs.trump ?: return 0.0
-        val seen = seenCards(obs)
-        val unseenTrumpStrengths = Card.ALL.filter { it !in seen && trump.isTrump(it) }.map { trump.strength(it) }
+        val unseenTrumpStrengths = PartnerHints.unseen(obs).filter { trump.isTrump(it) }.map { trump.strength(it) }
         var expected = 0.0
         for (card in obs.hand) {
             val s = trump.strength(card)

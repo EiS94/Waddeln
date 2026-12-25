@@ -7,7 +7,8 @@ import com.schaubeck.waddeln.rules.Observation
  * Kritten are saved for later: following in the first trick while no trump lies in it, no Kritte is
  * thrown in if another card can be played. People keep them to catch the opponents' high trumps.
  * The network did so in 6.7 % of these chances; taking that away made no difference to the result
- * (49.9 % ± 0.8 of 4000 matches against the network itself).
+ * (49.9 % ± 0.8 of 4000 matches against the network itself). The rule bot gains from it (52.6 % ± 0.5
+ * of 5000 matches). Mirrored in training/waddeln/bots.py (`save_kritten`).
  */
 object KrittenRule {
 

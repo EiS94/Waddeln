@@ -84,7 +84,7 @@ object PartnerHints {
         if (trick.isEmpty()) return 0.5
         val cards = trick.map { it.card }
         val winner = teamOf(trick[trickWinnerIndex(cards, trump)].player)
-        val unknown = unseen(obs) - obs.visibleBottomCard
+        val unknown = unseen(obs)
         val beaters = unknown.count { beats(cards, it, trump) }
         val others = (0 until PLAYER_COUNT).filter { p -> p != obs.player && trick.none { it.player == p } && teamOf(p) != winner }
         val slots = others.sumOf { obs.handSizes[it] }
@@ -111,8 +111,9 @@ object PartnerHints {
         return obs.hand.count { card -> trump.isTrump(card) && unseen.none { trump.strength(it) > trump.strength(card) } }
     }
 
+    /** The cards the others may still hold: neither in the own hand nor played nor the open bottom card. */
     internal fun unseen(obs: Observation): List<Card> {
-        val seen = (obs.hand + obs.currentTrick.map { it.card } + obs.completedTricks.flatMap { t -> t.plays.map { it.card } }).toSet()
+        val seen = (obs.hand + obs.visibleBottomCard + obs.currentTrick.map { it.card } + obs.completedTricks.flatMap { t -> t.plays.map { it.card } }).toSet()
         return Card.ALL.filter { it !in seen }
     }
 

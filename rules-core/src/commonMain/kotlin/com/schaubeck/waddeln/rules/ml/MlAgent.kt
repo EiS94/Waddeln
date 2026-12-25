@@ -6,6 +6,7 @@ import com.schaubeck.waddeln.rules.agent.Agent
 import com.schaubeck.waddeln.rules.agent.DiscardRule
 import com.schaubeck.waddeln.rules.agent.KrittenRule
 import com.schaubeck.waddeln.rules.agent.LastTrick
+import com.schaubeck.waddeln.rules.agent.RescueRule
 import com.schaubeck.waddeln.rules.agent.RuleBasedAgent
 import com.schaubeck.waddeln.rules.agent.SchubRule
 import kotlin.math.exp
@@ -39,7 +40,7 @@ class MlAgent(
 
     override fun chooseAction(observation: Observation, legalActions: List<Action>): Action {
         require(legalActions.isNotEmpty())
-        val choices = KrittenRule.allowed(observation, legalActions)
+        val choices = RescueRule.allowed(observation, KrittenRule.allowed(observation, legalActions))
         if (choices.size == 1 && choices.single() != Action.Schub) return choices.single()
         // With the partner's last card on the table the trick itself decides (as for the rule bot).
         if (Action.Bleiben in choices) {

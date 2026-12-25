@@ -44,6 +44,14 @@ class RuleBasedAgentTest {
     }
 
     @Test
+    fun `saves its Kritten and leaves the trick to the partner`() {
+        // Partner 1 leads the first trick's best card so far; player 3 could overtake with the Max.
+        val hands = listOf("S9 SA E8 H8 G9", "SK S8 E10 H9 HU", "GA HA SU HO GO", "HK EU EO G7 H10")
+        val s = playingWith(hands, Rank.ASS, Suit.GRAS, dealer = 0).play("SK", "SU")
+        assertEquals(Action.PlayCard(c("H10")), decide(s, 3))
+    }
+
+    @Test
     fun `leads the highest card that nobody can beat`() {
         val s = playingWith(STANDARD_HANDS, Rank.OBER, Suit.GRAS)
         val cardActions = Waddeln.legalActions(s, 0).filter { it != Action.Schub }

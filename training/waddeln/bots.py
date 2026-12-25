@@ -37,7 +37,7 @@ class RuleBot:
             last = last_trick_should_stay(obs)
             stay = self._should_stay(obs) if last is None else last
             return A_BLEIBEN if stay else A_GEHEN
-        cards = [a - CARD_OFFSET for a in legal if CARD_OFFSET <= a < A_SCHUB]
+        cards = [a - CARD_OFFSET for a in save_kritten(obs, legal) if CARD_OFFSET <= a < A_SCHUB]
         if A_SCHUB in legal and self._should_schub(obs):
             return A_SCHUB
         if not cards:
@@ -69,6 +69,8 @@ class RuleBot:
         if not winners:
             return _cheapest(playable, st)
         if partner_winning:
+            if TRICKS_TO_WIN - 1 not in obs.tricks_won:
+                return _cheapest(playable, st)
             bosses = [c for c in winners if _is_boss(c, obs, st)]
             return min(bosses, key=lambda c: _value(c, st)) if bosses else _cheapest(playable, st)
         if is_last:
@@ -140,7 +142,9 @@ def _cheapest(cards: list[int], st) -> int:
 
 
 def _seen(obs: Observation) -> set[int]:
+    """The own hand, the open bottom card and all played cards."""
     seen = set(obs.hand)
+    seen.add(obs.visible_bottom_card)
     seen.update(c for _, c in obs.current_trick)
     for plays, _ in obs.completed_tricks:
         seen.update(c for _, c in plays)
@@ -153,6 +157,17 @@ def _is_boss(c: int, obs: Observation, st) -> bool:
         return False
     seen = _seen(obs)
     return not any(x not in seen and st[x] > s for x in range(32))
+
+
+def save_kritten(obs: Observation, legal: list[int]) -> list[int]:
+    """KrittenRule.allowed: no Kritte into a first trick without trump if another card can be played."""
+    st = obs.strengths
+    if st is None or obs.completed_tricks or not obs.current_trick:
+        return legal
+    if any(st[c] != NO_TRUMP for _, c in obs.current_trick):
+        return legal
+    saving = [a for a in legal if not (CARD_OFFSET <= a < A_SCHUB) or a - CARD_OFFSET not in KRITTE_SET]
+    return saving if any(CARD_OFFSET <= a < A_SCHUB for a in saving) else legal
 
 
 def schub_must_stay(obs: Observation) -> bool:
