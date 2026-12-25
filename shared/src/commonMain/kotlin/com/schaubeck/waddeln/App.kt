@@ -56,7 +56,7 @@ fun WaddelnApp(
     onInviteTaken: () -> Unit,
     /** Start at the online table if the player sat in a room last time (the browser after a reload). */
     resumeOnline: Boolean = false,
-    /** Keep the screens a centred column in wide windows (see [AppFrame]); the browser. */
+    /** Fit the screens to wide windows (centred column, landscape table; see [AppFrame]); the browser. */
     limitWidth: Boolean = false,
     fonts: AppFonts = AppFonts(),
     /** The app is ready (texts read, first screen composed); the browser hides its start check. */
@@ -116,7 +116,10 @@ fun WaddelnApp(
         }
         PlatformBackHandler(enabled = screen != Screen.MENU) { screen = Screen.MENU }
 
-        CompositionLocalProvider(LocalTableStyle provides ui.settings.table) { AppFrame(limitWidth) { when (screen) {
+        CompositionLocalProvider(LocalTableStyle provides ui.settings.table) { AppFrame(
+            limitWidth,
+            showsTable = screen == Screen.GAME || (screen == Screen.ONLINE && online.game != null),
+        ) { when (screen) {
             Screen.MENU -> MainMenu(
                 matchInProgress = ui.matchInProgress,
                 onContinue = { screen = Screen.GAME },

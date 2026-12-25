@@ -69,7 +69,7 @@ fun CutScene(table: TableUi, cut: CutUi, onCut: (Int) -> Unit, onCutSeen: () -> 
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
-            .widthIn(max = 340.dp)
+            .widthIn(max = if (LocalWideTable.current) 600.dp else 340.dp)
             .background(Color(0xE62B1F14), shape)
             .border(2.dp, Highlight, shape)
             .padding(12.dp),
@@ -119,7 +119,7 @@ private fun ChooseCut(table: TableUi, onCut: (Int) -> Unit) {
 @Composable
 private fun Spread(selected: Int?, onSelect: ((Int) -> Unit)?) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cardWidth = 40.dp
+        val cardWidth = if (LocalWideTable.current) 72.dp else 40.dp
         val raise = 14.dp
         val step = (maxWidth - cardWidth) / (DECK_SIZE - 1)
         val density = LocalDensity.current
