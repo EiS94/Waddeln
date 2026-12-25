@@ -110,6 +110,21 @@
     const ios = /(iPhone|iPad|iPod)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     const webkit272 = /(iPhone|iPad|iPod).* OS 27_2([_\s]|$)/.test(ua) ||
         (/Version\/27\.2(\.|\s|$)/.test(ua) && /Safari\//.test(ua) && !/(Chrome|Chromium|Edg|Firefox)\//.test(ua));
+    // The keyboard on iPhone/iPad. Compose 1.10 focuses its hidden text field twice: during the tap, and
+    // again in the next frame. Since iOS 27 the second request replaces the first, and as it does not come
+    // from a tap, Safari opens no keyboard. So a field that already has the focus is not focused again.
+    // Same fix as in Compose Multiplatform 1.12.2 (CMP-10825); remove this after updating to it.
+    // Only on iOS: elsewhere focusing again can bring back a keyboard the player has closed.
+    if (ios) {
+        const focus = HTMLElement.prototype.focus;
+        HTMLElement.prototype.focus = function (options) {
+            // Compose lives in a shadow root; document.activeElement would only name its host.
+            const isText = this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement;
+            if (isText && this.getRootNode().activeElement === this) return;
+            focus.call(this, options);
+        };
+    }
+
     let tryAnyway = false;
     try {
         tryAnyway = sessionStorage.getItem('waddeln.tryWebkit272') === '1';
